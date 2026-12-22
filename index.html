@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bote, ping pong de feria</title>
+<meta name="description" content="Ping pong en el navegador: cada golpe engorda el bote y quien gana el punto se lo lleva. Contra un bot o en línea.">
+<meta name="theme-color" content="#5a1030">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f2b632'/%3E%3Cpath d='M19 19l7 7' stroke='%235a1030' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='13' cy='13' r='9' fill='%23c8283c'/%3E%3Ccircle cx='25' cy='8' r='3.5' fill='%23fff8e6'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/shrikhand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Mesa de ping pong"></canvas>
+
+<div id="hud" hidden>
+  <div id="score">
+    <div class="who" id="me"><span class="name"></span><b></b><div class="pips"><i></i><i></i><i></i></div><div class="fx"></div></div>
+    <div id="bote"><span>Bote</span><b>1</b></div>
+    <div class="who" id="foe"><b></b><span class="name"></span><div class="pips"><i></i><i></i><i></i></div><div class="fx"></div></div>
+  </div>
+  <div id="shout" role="status"></div>
+  <div id="hint"></div>
+  <button id="menubtn">Menú</button>
+</div>
+
+<main id="menu">
+  <div class="poster">
+    <h1 aria-label="Bote">B<span class="ball">o</span>te</h1>
+
+    <section data-screen="home">
+      <p class="lead">Ping pong de feria. Cada golpe engorda el bote y quien gana el punto se lo lleva entero.</p>
+      <label class="field">Tu nombre <input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Jugador"></label>
+      <nav class="list">
+        <button data-go="solo">Jugar contra un bot</button>
+        <button id="quick">Partida rápida en línea</button>
+        <button data-go="host">Crear sala</button>
+        <button data-go="join">Unirse con código</button>
+      </nav>
+      <nav class="minor"><button data-go="how">Cómo se juega</button><button data-go="settings">Ajustes</button></nav>
+    </section>
+
+    <section data-screen="solo" hidden>
+      <h2>Contra un bot</h2>
+      <fieldset><legend>Modo</legend><div class="choices two" data-name="mode"></div></fieldset>
+      <fieldset><legend>Rival</legend><div class="choices two" data-name="difficulty"></div></fieldset>
+      <div class="actions"><button id="startsolo" class="main">Empezar partida</button><button data-go="home">Volver</button></div>
+    </section>
+
+    <section data-screen="host" hidden>
+      <h2>Crear sala</h2>
+      <p>Caben 8 personas. Juegan dos; quien gana se queda en la mesa y el siguiente de la cola la reta. Mientras esperas, calientas con un bot.</p>
+      <fieldset><legend>Modo</legend><div class="choices two" data-name="mode"></div></fieldset>
+      <div class="actions"><button id="starthost" class="main">Crear sala</button><button data-go="home">Volver</button></div>
+    </section>
+
+    <section data-screen="join" hidden>
+      <h2>Unirse con código</h2>
+      <label class="field">Código de la sala <input id="code" class="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <div class="actions"><button id="startjoin" class="main">Entrar en la sala</button><button data-go="home">Volver</button></div>
+    </section>
+
+    <section data-screen="wait" hidden>
+      <h2 id="waittitle">Conectando</h2>
+      <p id="waittext"></p>
+      <div class="actions"><button id="cancel">Cancelar</button></div>
+    </section>
+
+    <section data-screen="error" hidden>
+      <h2 id="errtitle"></h2>
+      <p id="errtext"></p>
+      <div class="actions"><button data-go="home" class="main">Volver al inicio</button></div>
+    </section>
+
+    <section data-screen="pause" hidden>
+      <h2 id="pausetitle">Pausa</h2>
+      <div id="invite" hidden>
+        <p>Código de la sala</p>
+        <p class="bigcode" id="roomcode"></p>
+        <button id="copy" class="soft">Copiar enlace</button>
+        <ul id="people"></ul>
+      </div>
+      <nav class="list"><button id="resume">Seguir jugando</button></nav>
+      <nav class="minor"><button data-go="how">Cómo se juega</button><button data-go="settings">Ajustes</button><button id="exit">Salir</button></nav>
+    </section>
+
+    <section data-screen="how" hidden>
+      <h2>Cómo se juega</h2>
+      <dl class="how">
+        <dt>Mover</dt><dd>La raqueta sigue al ratón o al dedo. Ponla donde se cierra el aro.</dd>
+        <dt>Golpe fuerte</dt><dd>Haz clic justo antes del impacto. Si el aro está amarillo, clavas la bola. En el móvil, desliza rápido hacia arriba o toca con otro dedo.</dd>
+        <dt>Efecto</dt><dd>Mueve la raqueta al golpear: hacia un lado la bola va y se curva hacia allí; hacia arriba acelera; hacia abajo se queda corta.</dd>
+        <dt>Bote</dt><dd>Empieza en 1 y crece con la jugada, hasta 12. Se lo lleva quien gana el punto. La diana suma 1.</dd>
+        <dt>Duende</dt><dd>Tres golpes clavados encienden la raqueta: tu próximo golpe fuerte es casi imparable y suma 2 al bote.</dd>
+        <dt>Farolillos</dt><dd>Atraviésalos con la bola al pasar la red.</dd>
+      </dl>
+      <ul id="lamps"></ul>
+      <div class="actions"><button data-back class="main">Volver</button></div>
+    </section>
+
+    <section data-screen="settings" hidden>
+      <h2>Ajustes</h2>
+      <label class="field">Volumen <output></output><input type="range" name="vol" min="0" max="1" step="0.05"></label>
+      <label class="check"><input type="checkbox" name="guide"> Mostrar el aro que marca dónde y cuándo golpear</label>
+      <fieldset><legend>Color de tu raqueta</legend><div id="colors" class="colors"></div></fieldset>
+      <div class="actions"><button data-back class="main">Volver</button></div>
+    </section>
+  </div>
+</main>
+<noscript>Activa JavaScript para jugar.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
