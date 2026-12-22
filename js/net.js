@@ -14,10 +14,10 @@ const fail = (code) => Object.assign(new Error(code), { code });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Pruebas en local: ?signal=9000 usa un servidor PeerJS propio en ese puerto
-async function peerOptions() {
+function peerOptions() {
   const port = new URLSearchParams(location.search).get('signal');
   if (port && ['localhost', '127.0.0.1'].includes(location.hostname)) return { host: location.hostname, port: +port, path: '/', secure: false, config: { iceServers: [] } };
-  return { config: { iceServers: await iceServers() } };
+  return { config: { iceServers: iceServers() } };
 }
 
 let lib;
@@ -34,7 +34,7 @@ function loadLib() {
 
 async function openPeer(id) {
   await loadLib();
-  const opts = await peerOptions();
+  const opts = peerOptions();
   return new Promise((ok, no) => {
     const peer = id ? new window.Peer(id, opts) : new window.Peer(opts);
     const timer = setTimeout(() => { peer.destroy(); no(fail('signal')); }, 12000);
@@ -172,7 +172,7 @@ export class ClientLink {
         for (const u of BROKERS) attempt(() => relayDial(PREFIX, this.code, u));
         if (!BROKERS.length) no(fail(why));
       };
-      const timer = setTimeout(relay, 5000);
+      const timer = setTimeout(relay, 3500);
       attempt(async () => {
         this.peer = await openPeer();
         return this.peer.connect(PREFIX + this.code, { reliable: true, serialization: 'json' });

@@ -26,7 +26,11 @@ Hay dos modos: **Feria** (a 41, con todo lo anterior) y **Clásico** (a 11, con 
 - **Crear sala:** código y enlace para hasta 8 personas. Juegan dos; quien gana se queda y el siguiente de la cola le reta.
 - Mientras no llega nadie, juegas con un bot. Si se va quien abrió la sala, otra persona la reabre con el mismo código y empieza partida nueva.
 
-Los navegadores se conectan entre sí con WebRTC y el servicio gratuito de [PeerJS](https://peerjs.com) los presenta. Algunas redes de empresa o VPN lo bloquean, las personas de una sala pueden llegar a ver la IP de las demás y no hay protección seria contra trampas.
+Los navegadores se conectan entre sí con WebRTC y el servicio gratuito de [PeerJS](https://peerjs.com) los presenta. Cuando la conexión directa no es posible, como suele pasar entre dos móviles con datos, los mensajes van cifrados por un servidor MQTT público (EMQX o HiveMQ). Son servicios compartidos y sin garantías, pensados para pruebas: valen para jugar entre amigos, no para mucho público.
+
+[Prueba de conexión](https://alperonoberto.github.io/bote-ping-pong/conexion.html): dice si se puede jugar en línea desde una red.
+
+Con conexión directa, las personas de una sala pueden llegar a ver la IP de las demás. No hay protección seria contra trampas.
 
 ## Publicarlo en GitHub Pages
 
@@ -39,7 +43,7 @@ npm start   # http://localhost:8080
 npm test    # física, bonificaciones, salas y bots
 ```
 
-Para probar las salas sin internet: `npx --package=peer peerjs --port 9000` y abre `http://localhost:8080/?signal=9000` en dos ventanas.
+Para probar las salas sin internet: `npx --package=peer peerjs --port 9000` y abre `http://localhost:8080/?signal=9000` en dos ventanas. Con `&mqtt=PUERTO` usa un servidor MQTT local por WebSocket.
 
 | Archivo | Contenido |
 | --- | --- |
@@ -47,7 +51,7 @@ Para probar las salas sin internet: `npx --package=peer peerjs --port 9000` y ab
 | `js/ball.js` | Trayectorias y efectos |
 | `js/game.js` | Mesa, marcador, cola y bote |
 | `js/bot.js` | Bots |
-| `js/net.js` | Salas |
+| `js/net.js`, `js/relay.js` | Salas y repetidor |
 | `js/view.js`, `js/icons.js` | Escena y dibujos |
 | `js/hud.js`, `js/audio.js`, `js/main.js` | Marcador, sonido, menús y entrada |
 
