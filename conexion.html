@@ -25,9 +25,10 @@ const turnLoop = async (servers) => {
   try { return await within(p, 12000); } finally { a.close(); b.close(); }
 };
 const ice = await iceServers();
-const s1 = row('Servicio de salas'), s2 = row('Conexión directa'), s3 = row('Repetidor TURN'), sb = BROKERS.map((u) => row('Repetidor de respaldo ' + new URL(u).hostname));
+const s1 = row('Servicio de salas'), s0 = row('WebSocket'), s2 = row('Conexión directa'), s3 = row('Repetidor TURN'), sb = BROKERS.map((u) => row('Repetidor de respaldo ' + new URL(u).hostname));
 let relayOk = false;
 const jobs = [
+  within(new Promise((ok, no) => { const w = new WebSocket(`wss://0.peerjs.com/peerjs?key=peerjs&id=prueba-${Date.now()}&token=x&version=1.5.5`); w.onmessage = () => { ok(); w.close(); }; w.onclose = () => no(new Error('cerrado')); }), 8000).then(() => s0('Funciona'), (e) => s0('No funciona: ' + e.message)),
   within(fetch('https://0.peerjs.com/peerjs/id'), 8000).then((x) => s1(x.ok ? 'Funciona' : 'Error ' + x.status), (e) => s1('No responde: ' + e.message)),
   gather(ice.filter((x) => String(x.urls).includes('stun'))).then(({ c }) => { const pub = c.filter((x) => x.type === 'srflx'); s2(pub.length ? 'Posible (la red muestra una dirección pública)' : 'No: esta red no muestra una dirección pública'); }),
   turnLoop(ice).then((ms) => { relayOk = true; s3(`Funciona, ida y vuelta en ${ms} ms`); }, async (e) => { const g = await gather(ice, 'relay'); s3(`No funciona: ${e.message}. ${g.c.length} rutas. ${g.errs.slice(0, 3).join('; ')}`); }),

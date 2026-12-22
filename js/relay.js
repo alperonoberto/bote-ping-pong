@@ -9,7 +9,7 @@ const params = new URLSearchParams(typeof location === 'undefined' ? '' : locati
 // Para poner un TURN propio, añade aquí {urls, username, credential}. Con una cuenta propia el servicio es más fiable.
 export const OWN_TURN = [];
 
-export const BROKERS = local && params.get('mqtt') ? [`ws://${location.hostname}:${+params.get('mqtt')}`] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+export const BROKERS = local && params.get('mqtt') ? [`ws://${location.hostname}:${+params.get('mqtt')}`] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://test.mosquitto.org:443/mqtt'];
 
 // Acceso compartido que Open Relay publica para uso sin registro: usuario = caducidad, clave = HMAC-SHA1
 export async function iceServers() {
