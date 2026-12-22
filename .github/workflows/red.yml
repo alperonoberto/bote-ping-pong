@@ -1,0 +1,13 @@
+name: Prueba de red
+on: { push: { branches: [prueba-red] } }
+permissions: { contents: read }
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir -p /tmp/w && cd /tmp/w && npm init -y >/dev/null && npm i playwright http-server >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - run: (cd /tmp/w && npx http-server -c-1 -s -p 8070 $GITHUB_WORKSPACE &) ; sleep 3; cp prueba/red.mjs /tmp/w/ && cd /tmp/w && node red.mjs
