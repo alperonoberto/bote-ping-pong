@@ -1,5 +1,7 @@
 # Bote
 
+**Jugar:** https://alperonoberto.github.io/bote-ping-pong/
+
 Ping pong de feria para el navegador. Cada golpe engorda el **bote** y quien gana el punto se lo lleva entero.
 Contra un bot o en línea, con ratón o con el dedo, sin instalar nada y sin servidor propio.
 
