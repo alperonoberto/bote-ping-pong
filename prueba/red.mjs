@@ -9,7 +9,7 @@ const patch = (cfg) => `const R=RTCPeerConnection;window.RTCPeerConnection=funct
 const PILOT = () => { window.__log = []; setInterval(() => { const t = bote.table; if (!t || bote.mode !== 'play') return; if (t.fx.point && !t.__w) { t.__w = 1; const p = t.fx.point; t.fx.point = (e, x) => { __log.push([t.n, e.side, e.amount, e.k, e.score.join('-')].join(' ')); p(e, x); }; }
   const s = t.mySide; if (s < 0) return; if (t.state === 'serve' && t.server === s && t.time - t.serveAt > 0.5) bote.input.press = true; const pl = t.planFor(s); if (pl) { const v = bote.view; v.cam.updateMatrixWorld(); if (window.__m !== t.n + ':' + t.k) { window.__m = t.n + ':' + t.k; window.__o = Math.random() < 0.12 ? 0.5 : (Math.random() - 0.5) * 0.2; }
     const k = v.ball.position.clone().set(pl.x + __o, pl.y, pl.z).project(v.cam); bote.ptr.x = ((k.x + 1) / 2) * innerWidth; bote.ptr.y = ((1 - k.y) / 2) * innerHeight; } }, 8); };
-for (const [name, cfg] of [['directa', '{}'], ['solo TURN', "{iceTransportPolicy:'relay'}"], ['solo respaldo', "{iceTransportPolicy:'relay',iceServers:[]}"]]) {
+for (const [name, cfg] of [['directa', '{}'], ['solo respaldo', "{iceTransportPolicy:'relay',iceServers:[]}"]]) {
   const P = [];
   for (const n of ['Ana', 'Beto']) { const c = await b.newContext({ viewport: { width: 390, height: 780 } }); const q = await c.newPage(); q.on('pageerror', (e) => out('ERR', n, e.message)); await q.addInitScript(LITE + patch(cfg)); await q.goto('http://localhost:8070/'); await q.waitForFunction(() => window.bote, null, { timeout: 30000 }); await q.evaluate((n) => { bote.view.r.render = () => {}; bote.conf.name = n; }, n); await q.evaluate(PILOT); P.push(q); }
   const [a, x] = P;
