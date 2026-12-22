@@ -4,7 +4,7 @@
 <style>html,body{overflow:auto;height:auto;background:var(--mustard)}main{max-width:34rem;margin:0 auto;padding:1.5rem}h1{font-size:2.6rem}li{margin-bottom:.8rem}ul{padding:0;list-style:none}li b{display:block}</style></head>
 <body><main><h1>Prueba de conexión</h1><p>Comprueba si desde esta red se puede jugar en línea. Tarda unos 15 segundos.</p><ul id="r"></ul><p id="end"></p></main>
 <script type="module">
-import { iceServers, BROKERS, Broker, relayDial, RelayHost } from './js/relay.js';
+import { iceServers, BROKERS, Broker, relayDial, RelayHost } from './js/relay.js?v=3';
 const row = (t) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = t; s.textContent = 'Probando'; li.append(b, s); r.append(li); return (v) => { s.textContent = v; }; };
 const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('sin respuesta')), ms))]);
 const gather = (servers, policy = 'all') => new Promise((ok) => {
