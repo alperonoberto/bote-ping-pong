@@ -262,7 +262,7 @@ export class View {
       o.glow.material.color.set(full ? 0xff5a1f : 0xffc928);
       // La propia deja ver la bola a través
       const own = !menu && s === t.mySide;
-      for (const mt of Object.values(o.mats)) { if (mt.transparent !== own) { mt.transparent = own; mt.needsUpdate = true; } mt.opacity = own ? 0.86 : 1; }
+      for (const mt of Object.values(o.mats)) { if (mt.transparent !== own) { mt.transparent = own; mt.needsUpdate = true; } mt.opacity = own ? 0.6 : 1; }
     }
 
     // Bola
@@ -274,7 +274,7 @@ export class View {
       if (t.path.gh) { const f = clamp(t.pt / (t.path.plan?.t || t.path.end), 0, 1); ghost = f > 0.22 && f < 0.72 ? 0.05 : 1; }
     } else if (t.state === 'serve' && t.who(t.server)) {
       const R = t.rackets[t.server], p = this.toView(t.server, { x: R.x, y: R.y, z: R.z - 0.06 });
-      b = { x: p.x, y: p.y + 0.02 + Math.abs(Math.sin(time * 5)) * 0.05, z: p.z };
+      b = { x: p.x, y: p.y + 0.24 + Math.abs(Math.sin(time * 5)) * 0.09, z: p.z };
     }
     const mat = this.ball.material;
     this.ball.visible = !!b;
