@@ -120,7 +120,12 @@ const fx = {
 };
 
 // ---------- Partidas ----------
-function dispose() { link?.close(); link = null; table = null; }
+// En línea, que el móvil no apague la pantalla
+let lock = null;
+async function awake() { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* no disponible */ } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && link) awake(); });
+function dispose() {
+  if (!link) { lock?.release?.().catch?.(() => {}); lock = null; } link?.close(); link = null; table = null; }
 function attract() {
   dispose();
   mode = 'menu'; paused = false;
@@ -147,6 +152,9 @@ function hostTable(l, m) {
   link = l;
   const t = (table = new Table({ host: true, mode: m, difficulty: 'normal' }, fx, l));
   t.enter({ name: myName(), color: conf.color, local: true });
+  // Otra persona reabrió la sala mientras esta pestaña estaba congelada: se vuelve a entrar como invitado
+  l.onUsurped = () => { if (link === l) relay(l); };
+  awake();
   l.on = {
     join(h) {
       const all = [...t.people.values()].filter((p) => !p.bot);
@@ -170,6 +178,7 @@ function clientTable(l) {
   table.restore(l.welcome.w, l.welcome.id);
   l.attach(table);
   l.onLost = () => relay(l);
+  awake();
 }
 // Si se va quien abrió la sala, otra persona la reabre con el mismo código
 async function relay(old) {
@@ -181,7 +190,7 @@ async function relay(old) {
   try {
     await new Promise((r) => setTimeout(r, 500 + turn * 1500));
     if (my !== attempt) return;
-    const l = await joinOrHost(old.code, { name: myName(), color: conf.color }, 6);
+    const l = await joinOrHost(old.code, { name: myName(), color: conf.color }, 8, true);
     if (my !== attempt) { l.close(); return; }
     if (l.host) hostTable(l, t.mode); else clientTable(l);
     if (was) pause();
@@ -189,11 +198,11 @@ async function relay(old) {
 }
 
 const ERRORS = {
-  empty: ['Esa sala no existe', 'Comprueba el código o pide a quien la creó que deje la página abierta.'],
+  empty: ['Esa sala no existe', 'Comprueba el código y pide a quien la creó que tenga el juego abierto en pantalla.'],
   full: ['La sala está llena', 'Caben 8 personas. Prueba con una partida rápida o crea otra sala.'],
   version: ['Versiones distintas', 'Tenéis versiones diferentes del juego. Recargad la página los dos.'],
   signal: ['No hay conexión con el servicio de salas', 'Revisa tu internet y vuelve a intentarlo. Contra un bot puedes jugar sin conexión.'],
-  timeout: ['No se ha podido conectar', 'La sala no responde o tu red bloquea las conexiones directas entre navegadores. Suele pasar en redes de empresa o con VPN.'],
+  timeout: ['No se ha podido conectar', 'No funciona ni la conexión directa ni el repetidor. Comprobad los dos que tenéis internet y que la sala sigue abierta en pantalla, y volved a intentarlo.'],
   browser: ['Este navegador no permite jugar en línea', 'Usa una versión reciente de Chrome, Edge, Firefox o Safari.'],
 };
 function problem(code) {
@@ -202,13 +211,17 @@ function problem(code) {
   $('errtitle').textContent = a; $('errtext').textContent = b;
   go('error');
 }
+const STATUS = {
+  relay: 'La conexión directa tarda. Probando por un repetidor.',
+  waiting: 'La sala aún no responde. Si quien la creó ha salido a mandar el código, tiene que volver a la página del juego. Seguimos intentándolo; comprueba también que el código sea correcto.',
+};
 async function online(title, text, fn) {
   unlock();
   const my = ++attempt;
   $('waittitle').textContent = title; $('waittext').textContent = text;
   go('wait');
   try {
-    const l = await fn();
+    const l = await fn((t) => { if (my === attempt) $('waittext').textContent = t; });
     if (my !== attempt) { l.close(); return null; }
     return l;
   } catch (e) { if (my === attempt) problem(e.code); return null; }
@@ -226,7 +239,7 @@ $('starthost').onclick = async () => {
 $('startjoin').onclick = async () => {
   const code = cleanCode($('code').value);
   if (!code) { $('code').focus(); return; }
-  const l = await online('Entrando en la sala ' + code, 'Un momento.', () => ClientLink.open(code, hello()));
+  const l = await online('Entrando en la sala ' + code, 'Un momento.', (say) => ClientLink.open(code, hello(), { patience: 45000, status: (s) => say(STATUS[s]) }));
   if (l) clientTable(l);
 };
 $('code').onkeydown = (e) => { if (e.key === 'Enter') $('startjoin').click(); };
@@ -239,13 +252,14 @@ function pause() {
   $('pausetitle').textContent = link ? (isPublic(link.code) ? 'Mesa pública' : 'Sala abierta') : 'Pausa';
   $('invite').hidden = !link;
   if (link) { $('roomcode').textContent = link.code; listPeople(); }
-  $('copy').textContent = location.protocol.startsWith('http') ? 'Copiar enlace' : 'Copiar código';
+  $('copy').textContent = !location.protocol.startsWith('http') ? 'Copiar código' : canShare ? 'Enviar enlace' : 'Copiar enlace';
   go('pause');
 }
 function resume() { paused = false; hud.show(true); $('menu').hidden = true; document.body.classList.add('playing'); input.press = false; }
 $('menubtn').onclick = pause;
 $('resume').onclick = () => { unlock(); resume(); };
 $('exit').onclick = () => { attempt++; attract(); go('home'); };
+const canShare = !!navigator.share && matchMedia('(pointer: coarse)').matches;
 $('copy').onclick = async () => {
   let text = link.code;
   if (location.protocol.startsWith('http')) {
@@ -254,6 +268,9 @@ $('copy').onclick = async () => {
     if (sig) u.searchParams.set('signal', sig);
     u.searchParams.set('sala', link.code);
     text = u.href;
+  }
+  if (canShare && text.startsWith('http')) { // el menú de compartir no congela la página como cambiar de aplicación
+    try { await navigator.share({ title: 'Bote', text: `Te reto al ping pong. Código: ${link.code}`, url: text }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copiado'; } catch { $('copy').textContent = text; }
 };
@@ -332,6 +349,7 @@ function simulate(dt) {
 function hints(dt) {
   if (notice && (notice.t -= dt) > 0) return hud.hint(notice.text);
   const t = table, s = t.mySide, tap = ptr.touch ? 'Toca' : 'Haz clic';
+  if (link?.away) return hud.hint(`Esperando a ${[...t.people.values()].filter((p) => !p.bot).sort((a, b) => a.id - b.id)[0]?.name}, que ha salido un momento`);
   if (s < 0) hud.hint(`Estás en la cola. ${t.queue.length ? '' : 'Entras cuando acabe esta partida'}`.trim());
   else if (t.state === 'serve' && t.server === s) hud.hint(`${tap} para sacar`);
   else if (t.state === 'serve') hud.hint(`Saca ${t.who(1 - s)?.name}`);

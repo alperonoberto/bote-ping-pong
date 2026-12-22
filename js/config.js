@@ -1,5 +1,5 @@
 // Reglas y medidas. Aquí se ajusta el equilibrio del juego.
-export const VERSION = 1; // súbela si cambias los mensajes de red
+export const VERSION = 2; // súbela si cambias los mensajes de red
 export const MAX_PEOPLE = 8;
 
 // Mesa reglamentaria, en metros. La bola y las raquetas son mayores de lo real para que se vean bien.
