@@ -1,27 +1,16 @@
-// Cómo llegar al otro jugador cuando los dos móviles no pueden verse directamente.
-// 1. TURN: un repetidor WebRTC (iceServers).
-// 2. Si tampoco funciona, los mensajes van cifrados por un servidor MQTT público, sobre WebSocket.
+// Cómo llegar al otro jugador cuando los dos móviles no pueden verse directamente (pasa casi siempre con datos móviles).
+// Los mensajes van cifrados por un servidor MQTT público, sobre WebSocket. Comprobados en diciembre de 2026.
+// Los repetidores TURN gratuitos que trae PeerJS y el de Open Relay ya no responden.
 const enc = new TextEncoder(), dec = new TextDecoder();
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const local = typeof location !== 'undefined' && ['localhost', '127.0.0.1'].includes(location.hostname);
 const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
 
-// Para poner un TURN propio, añade aquí {urls, username, credential}. Con una cuenta propia el servicio es más fiable.
+// Si algún día quieres más rapidez, crea una cuenta en un servicio TURN y añádelo aquí: {urls, username, credential}
 export const OWN_TURN = [];
+export const iceServers = () => [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, ...OWN_TURN];
 
-export const BROKERS = local && params.get('mqtt') ? [`ws://${location.hostname}:${+params.get('mqtt')}`] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://test.mosquitto.org:443/mqtt'];
-
-// Acceso compartido que Open Relay publica para uso sin registro: usuario = caducidad, clave = HMAC-SHA1
-export async function iceServers() {
-  const list = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, ...OWN_TURN];
-  try {
-    const host = 'staticauth.openrelay.metered.ca', username = String(Math.floor(Date.now() / 1000) + 86400);
-    const key = await crypto.subtle.importKey('raw', enc.encode('openrelayprojectsecret'), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
-    const credential = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(username)))));
-    list.push({ urls: [`turn:${host}:80`, `turn:${host}:443`, `turn:${host}:443?transport=tcp`, `turns:${host}:443?transport=tcp`], username, credential });
-  } catch { /* sin criptografía del navegador: solo conexión directa */ }
-  return list;
-}
+export const BROKERS = local && params.get('mqtt') ? [`ws://${location.hostname}:${+params.get('mqtt')}`] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 
 // ---------- MQTT 3.1.1 mínimo (solo QoS 0) ----------
 export class Broker {

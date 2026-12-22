@@ -4,34 +4,23 @@
 <style>html,body{overflow:auto;height:auto;background:var(--mustard)}main{max-width:34rem;margin:0 auto;padding:1.5rem}h1{font-size:2.6rem}li{margin-bottom:.8rem}ul{padding:0;list-style:none}li b{display:block}</style></head>
 <body><main><h1>Prueba de conexión</h1><p>Comprueba si desde esta red se puede jugar en línea. Tarda unos 15 segundos.</p><ul id="r"></ul><p id="end"></p></main>
 <script type="module">
-import { iceServers, BROKERS, Broker, relayDial, RelayHost } from './js/relay.js?v=3';
+import { iceServers, BROKERS, Broker, relayDial, RelayHost } from './js/relay.js?v=4';
 const row = (t) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = t; s.textContent = 'Probando'; li.append(b, s); r.append(li); return (v) => { s.textContent = v; }; };
 const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('sin respuesta')), ms))]);
-const gather = (servers, policy = 'all') => new Promise((ok) => {
-  const pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: policy }), c = [], errs = new Set();
+const gather = (servers) => new Promise((ok) => {
+  const pc = new RTCPeerConnection({ iceServers: servers }), c = [];
   pc.onicecandidate = (e) => { if (e.candidate) c.push(e.candidate); else fin(); };
-  pc.onicecandidateerror = (e) => errs.add(`${e.errorCode} ${e.errorText}`.trim());
   const t = setTimeout(() => fin(), 9000);
-  const fin = () => { clearTimeout(t); pc.close(); ok({ c, errs: [...errs] }); };
+  const fin = () => { clearTimeout(t); pc.close(); ok({ c }); };
   pc.createDataChannel('x'); pc.createOffer().then((o) => pc.setLocalDescription(o));
 });
-// Dos conexiones de esta misma página obligadas a pasar por el repetidor
-const turnLoop = async (servers) => {
-  const mk = () => new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: 'relay' }), a = mk(), b = mk();
-  a.onicecandidate = (e) => e.candidate && b.addIceCandidate(e.candidate).catch(() => {}); b.onicecandidate = (e) => e.candidate && a.addIceCandidate(e.candidate).catch(() => {});
-  const ch = a.createDataChannel('x');
-  const p = new Promise((ok) => { let t; ch.onopen = () => { t = performance.now(); ch.send('hola'); }; ch.onmessage = () => ok(Math.round(performance.now() - t)); b.ondatachannel = (e) => { e.channel.onmessage = (m) => e.channel.send(m.data); }; });
-  await a.setLocalDescription(await a.createOffer()); await b.setRemoteDescription(a.localDescription); await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription);
-  try { return await within(p, 12000); } finally { a.close(); b.close(); }
-};
-const ice = await iceServers();
-const s1 = row('Servicio de salas'), s0 = row('WebSocket'), s2 = row('Conexión directa'), s3 = row('Repetidor TURN'), sb = BROKERS.map((u) => row('Repetidor de respaldo ' + new URL(u).hostname));
+const ice = iceServers();
+const s1 = row('Servicio de salas'), s0 = row('WebSocket'), s2 = row('Conexión directa'), sb = BROKERS.map((u) => row('Repetidor ' + new URL(u).hostname));
 let relayOk = false;
 const jobs = [
   within(new Promise((ok, no) => { const w = new WebSocket(`wss://0.peerjs.com/peerjs?key=peerjs&id=prueba-${Date.now()}&token=x&version=1.5.5`); w.onmessage = () => { ok(); w.close(); }; w.onclose = () => no(new Error('cerrado')); }), 8000).then(() => s0('Funciona'), (e) => s0('No funciona: ' + e.message)),
   within(fetch('https://0.peerjs.com/peerjs/id'), 8000).then((x) => s1(x.ok ? 'Funciona' : 'Error ' + x.status), (e) => s1('No responde: ' + e.message)),
-  gather(ice.filter((x) => String(x.urls).includes('stun'))).then(({ c }) => { const pub = c.filter((x) => x.type === 'srflx'); s2(pub.length ? 'Posible (la red muestra una dirección pública)' : 'No: esta red no muestra una dirección pública'); }),
-  turnLoop(ice).then((ms) => { relayOk = true; s3(`Funciona, ida y vuelta en ${ms} ms`); }, async (e) => { const g = await gather(ice, 'relay'); s3(`No funciona: ${e.message}. ${g.c.length} rutas. ${g.errs.slice(0, 3).join('; ')}`); }),
+  gather(ice.filter((x) => String(x.urls).includes('stun'))).then(({ c }) => { const pub = c.filter((x) => x.type === 'srflx'); s2(pub.length ? 'Posible, según la red de la otra persona' : 'No. Se usará el repetidor'); }),
   ...BROKERS.map(async (u, i) => { try {
     const code = 'T' + Math.random().toString(36).slice(2, 9), b = await Broker.open(u); b.close();
     const h = new RelayHost('prueba-', code, (c) => c.on('data', (m) => c.send({ e: 'eco', t: m.t })));
